@@ -699,5 +699,73 @@ $('adminCreateForm').addEventListener('submit',async e=>{
 window.addEventListener('DOMContentLoaded',initAuth);
 
 </script>
+ <!-- Gerador de Relatório Executivo Gelinski Contabilidade -->
+<script src="https://cloudflare.com"></script>
+<script>
+  window.addEventListener("load", () => {
+    const botoes = Array.from(document.querySelectorAll("button, a"));
+    const btnPpt = botoes.find(b => b.textContent && b.textContent.includes("Gerar PowerPoint"));
+
+    if (btnPpt && btnPpt.parentElement) {
+      const btnPdf = document.createElement("button");
+      btnPdf.type = "button";
+      btnPdf.className = btnPpt.className;
+      btnPdf.innerHTML = "📄 Baixar Relatório PDF";
+      btnPdf.style.marginLeft = "8px";
+
+      btnPdf.addEventListener("click", () => {
+        if (document.body.innerText.includes("Preencha os dados e calcule")) {
+          alert("Clique primeiro em 'CALCULAR E COMPARAR REGIMES →' para gerar os resultados antes de baixar o relatório.");
+          return;
+        }
+
+        const municipio = document.querySelector('input[value="Cascavel"], input[placeholder*="Município"]')?.value || "Cascavel";
+        const dataAtual = new Date().toLocaleDateString("pt-BR");
+
+        const areaResultados = document.querySelector("#resultado, .results, main") || document.body;
+        const clone = areaResultados.cloneNode(true);
+
+        clone.querySelectorAll("button").forEach(el => el.remove());
+
+        const wrapper = document.createElement("div");
+        wrapper.style.padding = "24px";
+        wrapper.style.background = "#0b1220";
+        wrapper.style.color = "#f8fafc";
+        wrapper.style.fontFamily = "Arial, sans-serif";
+
+        wrapper.innerHTML = `
+          <div style="border-bottom: 2px solid #d4af37; padding-bottom: 12px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center;">
+            <div>
+              <h1 style="margin: 0; font-size: 20px; color: #d4af37; letter-spacing: 1px;">GELINSKI CONTABILIDADE</h1>
+              <p style="margin: 4px 0 0; font-size: 12px; color: #94a3b8;">Relatório Executivo • Simulação da Reforma Tributária (LC 214/2025)</p>
+            </div>
+            <div style="text-align: right; font-size: 11px; color: #cbd5e1;">
+              <div><strong>Emissão:</strong> ${dataAtual}</div>
+              <div><strong>Localidade:</strong> ${municipio}</div>
+            </div>
+          </div>
+        `;
+
+        wrapper.appendChild(clone);
+
+        const opt = {
+          margin:       10,
+          filename:     `Relatorio-Reforma-Tributaria-Gelinski-${dataAtual.replace(/\//g, "-")}.pdf`,
+          image:        { type: "jpeg", quality: 0.98 },
+          html2canvas:  { scale: 2, useCORS: true, backgroundColor: "#0b1220" },
+          jsPDF:        { unit: "mm", format: "a4", orientation: "portrait" }
+        };
+
+        btnPdf.innerHTML = "⏳ Gerando PDF...";
+        html2pdf().set(opt).from(wrapper).save().then(() => {
+          btnPdf.innerHTML = "📄 Baixar Relatório PDF";
+        });
+      });
+
+      btnPpt.parentElement.insertBefore(btnPdf, btnPpt.nextSibling);
+    }
+  });
+</script>
+
 </body>
 </html>
