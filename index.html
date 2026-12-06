@@ -699,73 +699,205 @@ $('adminCreateForm').addEventListener('submit',async e=>{
 window.addEventListener('DOMContentLoaded',initAuth);
 
 </script>
- <!-- Gerador de Relatório Executivo Gelinski Contabilidade -->
-<script src="https://cloudflare.com"></script>
+<!-- Módulo Executivo PDF e Apresentação - Gelinski Contabilidade -->
 <script>
   window.addEventListener("load", () => {
     const botoes = Array.from(document.querySelectorAll("button, a"));
     const btnPpt = botoes.find(b => b.textContent && b.textContent.includes("Gerar PowerPoint"));
 
-    if (btnPpt && btnPpt.parentElement) {
-      const btnPdf = document.createElement("button");
-      btnPdf.type = "button";
-      btnPdf.className = btnPpt.className;
-      btnPdf.innerHTML = "📄 Baixar Relatório PDF";
-      btnPdf.style.marginLeft = "8px";
+    if (!btnPpt || !btnPpt.parentElement) return;
 
-      btnPdf.addEventListener("click", () => {
-        if (document.body.innerText.includes("Preencha os dados e calcule")) {
-          alert("Clique primeiro em 'CALCULAR E COMPARAR REGIMES →' para gerar os resultados antes de baixar o relatório.");
-          return;
+    // Clona o botão para remover eventos antigos quebrados do PowerPoint
+    const novoBtnPpt = btnPpt.cloneNode(true);
+    btnPpt.parentElement.replaceChild(novoBtnPpt, btnPpt);
+
+    const btnPdf = document.createElement("button");
+    btnPdf.type = "button";
+    btnPdf.className = novoBtnPpt.className;
+    btnPdf.innerHTML = "📄 Baixar Relatório PDF";
+    btnPdf.style.marginLeft = "8px";
+    novoBtnPpt.parentElement.insertBefore(btnPdf, novoBtnPpt.nextSibling);
+
+    function abrirRelatorio(modo) {
+      // Verifica se o cálculo foi rodado
+      const avisoVazio = Array.from(document.querySelectorAll("h2")).find(h =>
+        h.textContent.includes("Preencha os dados e calcule")
+      );
+      if (avisoVazio && avisoVazio.offsetParent !== null) {
+        alert("Clique primeiro em 'CALCULAR E COMPARAR REGIMES →' antes de gerar o relatório.");
+        return;
+      }
+
+      // Captura os inputs preenchidos pelo usuário
+      const getVal = (labelTexto) => {
+        const el = Array.from(document.querySelectorAll("label, div, span")).find(
+          x => x.childNodes.length === 1 && x.textContent.trim().startsWith(labelTexto)
+        );
+        const input = el?.parentElement?.querySelector("input, select") || el?.nextElementSibling?.querySelector("input, select");
+        if (!input) return "—";
+        return input.tagName === "SELECT" ? input.options[input.selectedIndex]?.text : input.value;
+      };
+
+      const dados = {
+        atividade: getVal("Atividade principal"),
+        regime: getVal("Regime tributário atual"),
+        uf: getVal("Estado (UF)"),
+        municipio: getVal("Município"),
+        b2c: getVal("Vendas B2C"),
+        b2b: getVal("Vendas B2B"),
+        compras: getVal("Compras de mercadorias"),
+        despesas: getVal("Energia, aluguel"),
+        folha: getVal("Folha total"),
+        margem: getVal("Margem de lucro"),
+        ano: getVal("Ano de simulação")
+      };
+
+      // Converte gráficos Chart.js em imagens para aparecerem no PDF/Apresentação
+      const canvases = Array.from(document.querySelectorAll("canvas"));
+      const imagensGraficos = canvases.map(c => {
+        try { return c.toDataURL("image/png"); } catch (e) { return null; }
+      }).filter(Boolean);
+
+      // Captura a área de resultados (da Recomendação preliminar em diante)
+      const tituloRec = Array.from(document.querySelectorAll("*")).find(
+        el => el.textContent.trim() === "Recomendação preliminar"
+      );
+      const containerResultados = tituloRec ? tituloRec.parentElement.parentElement : document.querySelector("main") || document.body;
+      const cloneResultados = containerResultados.cloneNode(true);
+
+      // Substitui <canvas> clonados pelas imagens geradas
+      const clonedCanvases = cloneResultados.querySelectorAll("canvas");
+      clonedCanvases.forEach((c, idx) => {
+        if (imagensGraficos[idx]) {
+          const img = document.createElement("img");
+          img.src = imagensGraficos[idx];
+          img.style.maxWidth = "100%";
+          img.style.height = "auto";
+          c.replaceWith(img);
         }
-
-        const municipio = document.querySelector('input[value="Cascavel"], input[placeholder*="Município"]')?.value || "Cascavel";
-        const dataAtual = new Date().toLocaleDateString("pt-BR");
-
-        const areaResultados = document.querySelector("#resultado, .results, main") || document.body;
-        const clone = areaResultados.cloneNode(true);
-
-        clone.querySelectorAll("button").forEach(el => el.remove());
-
-        const wrapper = document.createElement("div");
-        wrapper.style.padding = "24px";
-        wrapper.style.background = "#0b1220";
-        wrapper.style.color = "#f8fafc";
-        wrapper.style.fontFamily = "Arial, sans-serif";
-
-        wrapper.innerHTML = `
-          <div style="border-bottom: 2px solid #d4af37; padding-bottom: 12px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center;">
-            <div>
-              <h1 style="margin: 0; font-size: 20px; color: #d4af37; letter-spacing: 1px;">GELINSKI CONTABILIDADE</h1>
-              <p style="margin: 4px 0 0; font-size: 12px; color: #94a3b8;">Relatório Executivo • Simulação da Reforma Tributária (LC 214/2025)</p>
-            </div>
-            <div style="text-align: right; font-size: 11px; color: #cbd5e1;">
-              <div><strong>Emissão:</strong> ${dataAtual}</div>
-              <div><strong>Localidade:</strong> ${municipio}</div>
-            </div>
-          </div>
-        `;
-
-        wrapper.appendChild(clone);
-
-        const opt = {
-          margin:       10,
-          filename:     `Relatorio-Reforma-Tributaria-Gelinski-${dataAtual.replace(/\//g, "-")}.pdf`,
-          image:        { type: "jpeg", quality: 0.98 },
-          html2canvas:  { scale: 2, useCORS: true, backgroundColor: "#0b1220" },
-          jsPDF:        { unit: "mm", format: "a4", orientation: "portrait" }
-        };
-
-        btnPdf.innerHTML = "⏳ Gerando PDF...";
-        html2pdf().set(opt).from(wrapper).save().then(() => {
-          btnPdf.innerHTML = "📄 Baixar Relatório PDF";
-        });
       });
 
-      btnPpt.parentElement.insertBefore(btnPdf, btnPpt.nextSibling);
+      // Remove botões indesejados do relatório
+      cloneResultados.querySelectorAll("button").forEach(b => b.remove());
+
+      const dataHoje = new Date().toLocaleDateString("pt-BR");
+      const janela = window.open("", "_blank");
+      if (!janela) {
+        alert("O navegador bloqueou a janela do relatório. Permita pop-ups para este site e clique novamente.");
+        return;
+      }
+
+      const isSlide = modo === "PPT";
+
+      janela.document.write(`
+        <!DOCTYPE html>
+        <html lang="pt-BR">
+        <head>
+          <meta charset="UTF-8">
+          <title>Relatório Reforma Tributária - Gelinski Contabilidade</title>
+          <style>
+            * { box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; }
+            body {
+              margin: 0;
+              padding: ${isSlide ? "32px" : "24px"};
+              background: ${isSlide ? "#0f172a" : "#ffffff"};
+              color: ${isSlide ? "#f8fafc" : "#1e293b"};
+            }
+            .header {
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              border-bottom: 3px solid #b45309;
+              padding-bottom: 16px;
+              margin-bottom: 24px;
+            }
+            .brand h1 { margin: 0; font-size: 22px; color: ${isSlide ? "#fbbf24" : "#0f172a"}; }
+            .brand p { margin: 4px 0 0; font-size: 13px; color: ${isSlide ? "#94a3b8" : "#64748b"}; }
+            .meta { text-align: right; font-size: 12px; line-height: 1.5; }
+            .grid-perfil {
+              display: grid;
+              grid-template-columns: repeat(3, 1fr);
+              gap: 12px;
+              background: ${isSlide ? "#1e293b" : "#f8fafc"};
+              border: 1px solid ${isSlide ? "#334155" : "#e2e8f0"};
+              border-radius: 8px;
+              padding: 16px;
+              margin-bottom: 24px;
+              font-size: 13px;
+            }
+            .grid-perfil div strong { display: block; font-size: 11px; text-transform: uppercase; color: #64748b; }
+            .resultados-box {
+              background: ${isSlide ? "#1e293b" : "#ffffff"};
+              border: 1px solid ${isSlide ? "#334155" : "#e2e8f0"};
+              border-radius: 8px;
+              padding: 20px;
+            }
+            table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 12px; }
+            th, td { border: 1px solid ${isSlide ? "#334155" : "#cbd5e1"}; padding: 8px; text-align: left; }
+            th { background: ${isSlide ? "#0f172a" : "#f1f5f9"}; }
+            .barra-acoes {
+              position: fixed; bottom: 20px; right: 20px; display: flex; gap: 10px; z-index: 999;
+            }
+            .btn-acao {
+              background: #b45309; color: #fff; border: none; padding: 12px 18px;
+              border-radius: 6px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            }
+            .footer {
+              margin-top: 24px; font-size: 11px; color: #64748b; border-top: 1px solid #cbd5e1; padding-top: 10px;
+            }
+            @media print {
+              .barra-acoes { display: none !important; }
+              body { padding: 0; background: #fff !important; color: #000 !important; }
+            }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <div class="brand">
+              <h1>GELINSKI CONTABILIDADE</h1>
+              <p>Estudo de Impacto da Reforma Tributária (EC 132/2023 • LC 214/2025)</p>
+            </div>
+            <div class="meta">
+              <div><strong>Data do Estudo:</strong> ${dataHoje}</div>
+              <div><strong>Localidade:</strong> ${dados.municipio} - ${dados.uf}</div>
+              <div><strong>Cenário Base:</strong> ${dados.ano}</div>
+            </div>
+          </div>
+
+          <div class="grid-perfil">
+            <div><strong>Atividade / Setor</strong>${dados.atividade}</div>
+            <div><strong>Regime Atual</strong>${dados.regime}</div>
+            <div><strong>Faturamento Mensal</strong>B2C: R$ ${dados.b2c} | B2B: R$ ${dados.b2b}</div>
+            <div><strong>Compras / Insumos</strong>R$ ${dados.compras}</div>
+            <div><strong>Despesas Creditáveis</strong>R$ ${dados.despesas}</div>
+            <div><strong>Folha Total / Margem</strong>R$ ${dados.folha} (${dados.margem}%)</div>
+          </div>
+
+          <div class="resultados-box" id="conteudo-resultados"></div>
+
+          <div class="footer">
+            Gelinski Contabilidade • Planejamento • Organização • Resultados. Simulação gerencial baseada nas premissas informadas e regras da LC 214/2025.
+          </div>
+
+          <div class="barra-acoes">
+            <button class="btn-acao" onclick="window.print()">🖨️ Salvar em PDF / Imprimir</button>
+          </div>
+        </body>
+        </html>
+      `);
+
+      janela.document.close();
+      janela.document.getElementById("conteudo-resultados").appendChild(cloneResultados);
+
+      // Se clicou em PDF, dispara automaticamente a caixa de Salvar como PDF
+      if (!isSlide) {
+        setTimeout(() => { janela.print(); }, 600);
+      }
     }
+
+    btnPdf.addEventListener("click", () => abrirRelatorio("PDF"));
+    novoBtnPpt.addEventListener("click", () => abrirRelatorio("PPT"));
   });
 </script>
-
 </body>
 </html>
